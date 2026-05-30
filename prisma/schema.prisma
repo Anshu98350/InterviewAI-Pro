@@ -1,0 +1,245 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SubscriptionPlan {
+  FREE
+  PREMIUM
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum InterviewRole {
+  FRONTEND_DEVELOPER
+  BACKEND_DEVELOPER
+  FULL_STACK_DEVELOPER
+  SOFTWARE_ENGINEER
+  AI_ENGINEER
+  DATA_ANALYST
+  UI_UX_DESIGNER
+  PRODUCT_MANAGER
+  HR
+  CUSTOM
+}
+
+enum InterviewDifficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum InterviewCategory {
+  TECHNICAL
+  HR
+  BEHAVIORAL
+  SYSTEM_DESIGN
+  APTITUDE
+}
+
+enum CodingLanguage {
+  JAVA
+  PYTHON
+  JAVASCRIPT
+  CPP
+  TYPESCRIPT
+}
+
+model User {
+  id            String   @id @default(cuid())
+  clerkUserId  String?  @unique
+  email         String?  @unique
+  name          String?
+  role          Role     @default(USER)
+
+  profile       Profile?
+  resumes       Resume[]
+  interviewSessions InterviewSession[]
+  reports       Report[]
+  atsReports    ATSReport[]
+  subscriptions Subscriptions[]
+  payments      Payments[]
+  notifications Notifications[]
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+
+model Profile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  headline  String?
+  location  String?
+  website   String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Resume {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  filename        String
+  cloudinaryUrl   String
+  extractedText   String
+
+  atsScore         Int?
+  strengths       String[]
+  weaknesses      String[]
+  missingKeywords String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  atsReport ATSReport?
+
+  interviewSessions InterviewSession[]
+
+  @@index([userId, createdAt])
+}
+
+
+model ATSReport {
+  id           String   @id @default(cuid())
+  userId       String
+  resumeId     String?  @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resume       Resume?  @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+
+  score        Int
+  strengths    String[]
+  weaknesses   String[]
+  improvementSuggestions String[]
+  missingKeywords String[]
+
+  createdAt    DateTime @default(now())
+}
+
+model InterviewSession {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  role         InterviewRole
+  difficulty   InterviewDifficulty
+  category     InterviewCategory
+
+  resumeId     String?
+  resume       Resume?  @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+
+  status       String   @default("COMPLETED")
+
+  technicalScore     Int?
+  communicationScore Int?
+  confidenceScore     Int?
+  problemSolvingScore Int?
+  overallScore        Int?
+
+  startedAt    DateTime @default(now())
+  finishedAt   DateTime?
+
+  questions    InterviewQuestion[]
+  responses    InterviewResponse[]
+  reports      Report[]
+
+  @@index([userId, startedAt])
+}
+
+model InterviewQuestion {
+  id          String   @id @default(cuid())
+  sessionId  String
+  session    InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  prompt      String
+  followUpOfQuestionId String?
+
+  responses   InterviewResponse[]
+
+  createdAt   DateTime @default(now())
+}
+
+model InterviewResponse {
+  id            String   @id @default(cuid())
+  sessionId     String
+  session       InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  questionId    String?
+  question      InterviewQuestion? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  answerText    String
+  createdAt     DateTime @default(now())
+
+  aiEvaluation  String?
+}
+
+
+model Report {
+  id          String   @id @default(cuid())
+  userId      String
+  sessionId   String?
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session     InterviewSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  type        String
+  content     String
+
+  createdAt   DateTime @default(now())
+}
+
+model Subscriptions {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  plan      SubscriptionPlan
+  stripeCustomerId String?
+  stripeSubscriptionId String? @unique
+  status    String   @default("ACTIVE")
+
+  currentPeriodEnd DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  payments  Payments[]
+}
+
+model Payments {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  subscriptionId String?
+  subscription   Subscriptions? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  stripePaymentIntentId String? @unique
+  amount    Int?
+  currency  String?
+  status    String
+  raw       String?
+  createdAt DateTime @default(now())
+}
+
+model Notifications {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type      String
+  message   String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
